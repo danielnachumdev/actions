@@ -83,11 +83,23 @@ on:
         type: string
         default: ""
       raft-host:
-        description: VPS host override (else vars.VPS_HOST)
+        description: Deprecated (ignored). IAP uses GCE instance identity.
         type: string
         default: ""
       raft-ssh-user:
         description: SSH user override (else vars.VPS_USER / raft)
+        type: string
+        default: ""
+      raft-gcp-project:
+        description: GCP project for IAP SSH (else vars.GCP_PROJECT_ID)
+        type: string
+        default: ""
+      raft-gcp-zone:
+        description: GCE zone for IAP SSH (else vars.GCP_ZONE)
+        type: string
+        default: ""
+      raft-gcp-instance:
+        description: GCE instance for IAP SSH (else vars.GCP_INSTANCE / NAME_PREFIX-vm)
         type: string
         default: ""
       python-versions:
@@ -336,6 +348,9 @@ jobs:
     name: Raft
     needs: [detect]
     if: needs.detect.outputs.run_raft == 'true'
+    permissions:
+      contents: read
+      id-token: write
     uses: ./.github/workflows/raft-deploy.yml
     with:
       service: ${{ needs.detect.outputs.raft_service }}
@@ -343,6 +358,9 @@ jobs:
       ref: ${{ github.sha }}
       host: ${{ inputs.raft-host }}
       ssh-user: ${{ inputs.raft-ssh-user }}
+      gcp-project: ${{ inputs.raft-gcp-project }}
+      gcp-zone: ${{ inputs.raft-gcp-zone }}
+      gcp-instance: ${{ inputs.raft-gcp-instance }}
       timeout-minutes: ${{ inputs.raft-timeout-minutes }}
     secrets:
       VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
