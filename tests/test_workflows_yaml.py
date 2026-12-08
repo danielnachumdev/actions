@@ -406,6 +406,9 @@ class TestRaftDeployWorkflow:
             assert inputs[key]["default"] == ""
         assert inputs["host"]["default"] == ""
         assert inputs["ssh-user"]["default"] == ""
+        assert inputs["gcp-project"]["default"] == ""
+        assert inputs["gcp-zone"]["default"] == ""
+        assert inputs["gcp-instance"]["default"] == ""
         assert inputs["command_timeout"]["default"] == "10m"
         assert inputs["skip-doctor"]["default"] is False
         _assert_timeout_input(inputs, "timeout-minutes")
@@ -414,35 +417,42 @@ class TestRaftDeployWorkflow:
             "service",
             "git-repo",
             "ref",
-            "host",
+            "gcp-project",
+            "gcp-zone",
+            "gcp-instance",
             "ssh-user",
+            "host",
             "command_timeout",
             "skip-doctor",
             "timeout-minutes",
         }
 
-    def test_timeout_wired_and_ssh_script(self):
+    def test_timeout_wired_and_iap_ssh(self):
         data = _load("raft-deploy.yml")
+        assert data["permissions"]["id-token"] == "write"
         job = data["jobs"]["apply"]
         _assert_job_timeout_wired(job, "timeout-minutes")
         steps = job["steps"]
         by_name = {
             s["name"]: s for s in steps if isinstance(s, dict) and "name" in s
         }
-        resolve = by_name["Resolve SSH target"]
-        assert "vars.VPS_HOST" in resolve["env"]["VAR_HOST"]
+        resolve = by_name["Resolve IAP SSH target"]
+        assert "vars.GCP_PROJECT_ID" in resolve["env"]["VAR_PROJECT"]
         assert "vars.VPS_USER" in resolve["env"]["VAR_USER"]
+        assert "vars.GCP_WORKLOAD_IDENTITY_PROVIDER" in resolve["env"]["VAR_WIF"]
         assert "::error::" in resolve["run"]
         assert "VPS_SSH_KEY" in resolve["run"]
-        assert "VPS_HOST" in resolve["run"]
-        ssh = by_name["Apply App + redeploy on VPS"]
-        assert ssh["with"]["command_timeout"] == "${{ inputs.command_timeout }}"
-        assert ssh["with"]["key"] == "${{ secrets.VPS_SSH_KEY }}"
-        script = ssh["with"]["script"]
-        assert 'raft auth test "${SERVICE}" --repo "${GIT_REPO}"' in script
-        assert 'raft apply --git "${GIT_REPO}" --ref "${REF}"' in script
-        assert 'raft doctor "${SERVICE}"' in script
-        assert "SKIP_DOCTOR" in script
+        assert "GCP_PROJECT_ID" in resolve["run"]
+        auth = by_name["Authenticate to Google Cloud"]
+        assert auth["uses"].startswith("google-github-actions/auth@")
+        apply = by_name["Apply App + redeploy on VPS via IAP"]
+        run = apply["run"]
+        assert "--tunnel-through-iap" in run
+        assert "gcloud compute ssh" in run
+        assert 'raft auth test "${SERVICE}" --repo "${GIT_REPO}"' in run
+        assert 'raft apply --git "${GIT_REPO}" --ref "${REF}"' in run
+        assert 'raft doctor "${SERVICE}"' in run
+        assert "SKIP_DOCTOR" in run
 
     def test_template_calls_reusable(self):
         data = _load("raft-deploy.yml", templates=True)
@@ -458,6 +468,7 @@ class TestRaftDeployWorkflow:
         howto = (_ROOT / "HOW-TO-USE.md").read_text(encoding="utf-8")
         assert "### Raft VPS apply / redeploy (optional)" in howto
         assert "raft-deploy.yml@latest" in howto
+        assert "tunnel-through-iap" in howto or "IAP" in howto
         assert "vars.VPS_HOST" in howto
 
 

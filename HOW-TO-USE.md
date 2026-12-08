@@ -163,26 +163,34 @@ jobs:
 jobs:
   apply:
     name: Raft apply
+    permissions:
+      contents: read
+      id-token: write
     uses: danielnachumdev/actions/.github/workflows/raft-deploy.yml@latest
     with:
       service: my-app
       git-repo: git@github.com:org/repo.git
       ref: ${{ github.sha }}
-      # host: 192.0.2.10          # optional; empty → vars.VPS_HOST
+      # gcp-project / gcp-zone / gcp-instance optional — else caller GCP_* vars
       # ssh-user: raft            # optional; empty → vars.VPS_USER → raft
     secrets:
       VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
 ```
 
+Transport is **IAP** (`gcloud compute ssh --tunnel-through-iap`), not public `VPS_HOST:22`.
+
 **Caller setup**
 
 | Need | Where |
 | ---- | ----- |
-| Host | `with.host` **or** repo/org `vars.VPS_HOST` |
+| WIF | repo/org `vars.GCP_WORKLOAD_IDENTITY_PROVIDER` + `vars.GCP_SERVICE_ACCOUNT` |
+| GCP project | `with.gcp-project` **or** `vars.GCP_PROJECT_ID` |
+| Zone / instance | `with.gcp-zone` / `with.gcp-instance` **or** `vars.GCP_ZONE` / `vars.GCP_INSTANCE` / `vars.GCP_NAME_PREFIX`-vm |
 | SSH user | `with.ssh-user` **or** `vars.VPS_USER` (default `raft`) |
-| SSH key | map `secrets.VPS_SSH_KEY` on the `secrets:` block (required) |
+| SSH key | map `secrets.VPS_SSH_KEY` (metadata deploy key; required) |
+| OIDC | calling job `permissions.id-token: write` |
 
-Missing host or SSH key fails with `::error::` (same as mealie). On the VPS the job ensures `raft` is on `PATH`, then:
+Missing WIF, project, or SSH key fails with `::error::`. On the VPS the job ensures `raft` is on `PATH`, then:
 
 ```bash
 raft auth test "${SERVICE}" --repo "${GIT_REPO}"
