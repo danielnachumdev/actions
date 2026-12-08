@@ -160,6 +160,10 @@ jobs:
           install -m 700 -d "${HOME}/.ssh"
           install -m 600 /dev/null "${HOME}/.ssh/id_deploy"
           printf '%s\n' "${SSH_KEY}" > "${HOME}/.ssh/id_deploy"
+          # gcloud aborts non-interactively if the matching .pub is missing.
+          ssh-keygen -y -f "${HOME}/.ssh/id_deploy" > "${HOME}/.ssh/id_deploy.pub"
+          chmod 600 "${HOME}/.ssh/id_deploy.pub"
+          export CLOUDSDK_CORE_DISABLE_PROMPTS=1
 
           REMOTE=$(cat <<'EOS'
           set -euo pipefail
