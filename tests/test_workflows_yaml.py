@@ -444,6 +444,8 @@ class TestRaftDeployWorkflow:
         apply = by_name["Apply App + redeploy on VPS via IAP"]
         run = apply["run"]
         assert "--tunnel-through-iap" in run
+        assert "ssh-keygen -y" in run
+        assert "CLOUDSDK_CORE_DISABLE_PROMPTS" in run
         assert "gcloud compute ssh" in run
         assert 'raft auth test "${SERVICE}" --repo "${GIT_REPO}"' in run
         assert 'raft apply --git "${GIT_REPO}" --ref "${REF}"' in run
