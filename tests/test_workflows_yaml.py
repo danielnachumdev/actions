@@ -465,6 +465,7 @@ class TestRaftDeployWorkflow:
         assert "git-repo" in job["with"]
         assert "ref" in job["with"]
         assert job["secrets"]["VPS_SSH_KEY"] == "${{ secrets.VPS_SSH_KEY }}"
+        assert job["permissions"]["id-token"] == "write"
         howto = (_ROOT / "HOW-TO-USE.md").read_text(encoding="utf-8")
         assert "### Raft VPS apply / redeploy (optional)" in howto
         assert "raft-deploy.yml@latest" in howto
