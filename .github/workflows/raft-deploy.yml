@@ -59,17 +59,6 @@ on:
         type: string
         required: false
         default: ""
-      # Legacy no-op: public VPS_HOST SSH is retired; kept so old callers do not fail schema checks.
-      host:
-        description: Deprecated (ignored). IAP uses GCE instance identity, not a public IP.
-        type: string
-        required: false
-        default: ""
-      command_timeout:
-        description: Unused legacy input (appleboy); kept for caller compatibility
-        type: string
-        required: false
-        default: "10m"
       skip-doctor:
         description: Skip raft doctor after apply
         type: boolean

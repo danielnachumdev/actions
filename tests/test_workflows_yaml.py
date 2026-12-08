@@ -404,12 +404,10 @@ class TestRaftDeployWorkflow:
             # startup_failure; runtime still requires non-empty values.
             assert inputs[key]["required"] is False, key
             assert inputs[key]["default"] == ""
-        assert inputs["host"]["default"] == ""
         assert inputs["ssh-user"]["default"] == ""
         assert inputs["gcp-project"]["default"] == ""
         assert inputs["gcp-zone"]["default"] == ""
         assert inputs["gcp-instance"]["default"] == ""
-        assert inputs["command_timeout"]["default"] == "10m"
         assert inputs["skip-doctor"]["default"] is False
         _assert_timeout_input(inputs, "timeout-minutes")
         assert call["secrets"]["VPS_SSH_KEY"]["required"] is False
@@ -421,8 +419,6 @@ class TestRaftDeployWorkflow:
             "gcp-zone",
             "gcp-instance",
             "ssh-user",
-            "host",
-            "command_timeout",
             "skip-doctor",
             "timeout-minutes",
         }
@@ -469,8 +465,9 @@ class TestRaftDeployWorkflow:
         howto = (_ROOT / "HOW-TO-USE.md").read_text(encoding="utf-8")
         assert "### Raft VPS apply / redeploy (optional)" in howto
         assert "raft-deploy.yml@latest" in howto
-        assert "tunnel-through-iap" in howto or "IAP" in howto
-        assert "vars.VPS_HOST" in howto
+        assert "IAP" in howto
+        assert "GCP_WORKLOAD_IDENTITY_PROVIDER" in howto
+        assert "vars.VPS_HOST" not in howto
 
 
 class TestTerraformWorkflow:

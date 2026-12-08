@@ -82,10 +82,6 @@ on:
         description: Git remote URL for raft apply
         type: string
         default: ""
-      raft-host:
-        description: Deprecated (ignored). IAP uses GCE instance identity.
-        type: string
-        default: ""
       raft-ssh-user:
         description: SSH user override (else vars.VPS_USER / raft)
         type: string
@@ -356,7 +352,6 @@ jobs:
       service: ${{ needs.detect.outputs.raft_service }}
       git-repo: ${{ needs.detect.outputs.raft_git_repo }}
       ref: ${{ github.sha }}
-      host: ${{ inputs.raft-host }}
       ssh-user: ${{ inputs.raft-ssh-user }}
       gcp-project: ${{ inputs.raft-gcp-project }}
       gcp-zone: ${{ inputs.raft-gcp-zone }}

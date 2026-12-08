@@ -304,7 +304,7 @@ Override via `workflow_call` inputs when a lane needs more (or less) time:
 | `semver-cd.yml` | `timeout-minutes` (30), `pypi-timeout-minutes` (15), `retag-timeout-minutes` (10) |
 | `retag.yml` | `timeout-minutes` (10) |
 | `cloudrun-deploy.yml` | `timeout-minutes` (45) |
-| `raft-deploy.yml` | `timeout-minutes` (15); SSH `command_timeout` default `10m` |
+| `raft-deploy.yml` | `timeout-minutes` (15); IAP SSH via caller GCP_* vars |
 | `terraform.yml` | `timeout-minutes` (30) |
 
 ```yaml
