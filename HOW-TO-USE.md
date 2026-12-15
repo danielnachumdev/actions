@@ -48,12 +48,16 @@ Inferred when inputs are left empty: `sync-args` from pyproject dependency group
 2. Copy [`templates/github/`](templates/github/) CODEOWNERS + dependabot  
 3. Labels: always create `dependencies` (and any you use). Create `noBump` / `bumpPatch` / `bumpMinor` / `bumpMajor` **only if** adopting Semver.  
    - Dependabot’s `labels:` in `dependabot.yml` (template includes **`dependencies`** + **`noBump`**) only apply if those labels **already exist**. With Semver, without `noBump`, Semver CI fails on Dependabot PRs — drop the `noBump` label entry from `dependabot.yml` when Semver is not used.  
-4. **CI concurrency:** thin `ci.yml` must use `cancel-in-progress: true` with
-   `group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}`
-   (see [`templates/workflows/ci.yml`](templates/workflows/ci.yml)). Keep `pull_request`
-   `opened` + `synchronize` (and usually `reopened`); do **not** stack a new run per
-   push while an older one is still queued — cancel the superseded run. CD / deploy
-   workflows that must not be interrupted (e.g. in-flight apply) should keep
+4. **CI concurrency:** thin `ci.yml` must cancel only for PRs — use
+   `group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}`
+   and `cancel-in-progress: ${{ github.event_name == 'pull_request' }}`
+   (see [`templates/workflows/ci.yml`](templates/workflows/ci.yml)). On `push` to
+   main, group by SHA so a newer merge does not cancel an in-flight main CI run
+   (consumers that gate CD on `workflow_run` CI success would otherwise miss
+   releases). Keep `pull_request` `opened` + `synchronize` (and usually
+   `reopened`); do **not** stack a new run per PR push while an older one is
+   still queued — cancel the superseded PR run. CD / deploy workflows that must
+   not be interrupted (e.g. in-flight apply) should keep
    `cancel-in-progress: false`.
 5. Protect `main` (soft): require the **actual** aggregate check name(s) this repo’s CI reports on a green PR (see **Required check names** below — do **not** copy a literal string from this doc without checking); CODEOWNERS `@you`; required review; admin bypass OK  
 
