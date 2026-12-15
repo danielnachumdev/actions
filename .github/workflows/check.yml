@@ -30,8 +30,6 @@ jobs:
     with:
       # Same commit as the reusable workflow under test (detect-layout + script).
       standards-ref: ${{ github.sha }}
-      # Path-filter helper from the same commit when a lane sets *-paths.
-      paths-filter-ref: ${{ github.sha }}
     # Optional: disable-* / working-directory / WIF / raft unlocks — see HOW-TO-USE.
 
   semver:

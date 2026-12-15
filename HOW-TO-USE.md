@@ -311,8 +311,9 @@ that always runs.
 
 `semver-ci.yml` stays always-on (label gate). Via umbrella `ci.yml`, pass
 `python-paths` / `node-paths` / `github-yaml-paths` / `rebase-guard-paths` (same empty
-default). When pinning a lane workflow to a branch/SHA instead of `@latest`, set
-`paths-filter-ref` to that same ref so the helper script resolves.
+default). Lanes invoke the bundled `path-filter` composite action via a
+fully-qualified hardcoded pin (not a workflow input) so CodeQL does not flag
+privilege checkout of an attacker-controlled ref.
 
 ```yaml
 # Direct lanes (e.g. monorepo)

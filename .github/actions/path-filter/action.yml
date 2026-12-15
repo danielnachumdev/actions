@@ -3,10 +3,11 @@
 # Non-empty + no matching changed files → should-run=false (job stays green;
 # callers skip heavy steps with if: steps.filter.outputs.should-run == 'true').
 #
-# Prefer pinning the same ref as the calling reusable workflow (@latest).
-# Inside workflow_call, relative uses: ./.github/actions/... resolves to the
-# *caller* repo — consumers must use the fully-qualified action pin, or the
-# lane workflows bootstrap a checkout (see python.yml / node.yml).
+# Lane workflows pin this action with a fully-qualified hardcoded ref
+# (danielnachumdev/actions/.github/actions/path-filter@…). Relative
+# uses: ./.github/actions/... under workflow_call resolves to the *caller*
+# repo. Do not take the action ref from a workflow input — CodeQL flags
+# privilege checkout of inputs.*-ref before cacheable steps.
 
 name: path-filter
 description: Opt-in changed-path gate; empty paths always run

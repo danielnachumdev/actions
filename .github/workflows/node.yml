@@ -30,13 +30,6 @@ on:
           PR/push changed files match none of the globs.
         type: string
         default: ""
-      paths-filter-ref:
-        description: >-
-          Ref of danielnachumdev/actions for the path-filter helper script
-          when it is not already in the workspace (default latest). When
-          pinning this workflow to a branch/SHA, pass the same ref here.
-        type: string
-        default: latest
       timeout-minutes:
         description: Job timeout for each matrix cell (minutes)
         type: number
@@ -62,52 +55,15 @@ jobs:
         with:
           fetch-depth: ${{ inputs.paths == '' && 1 || 0 }}
 
-      - name: Checkout path-filter helper
-        if: >-
-          inputs.paths != '' &&
-          hashFiles('scripts/ci/path_filter.py', '.github/actions/path-filter/path_filter.py') == ''
-        uses: actions/checkout@v7
-        with:
-          repository: danielnachumdev/actions
-          ref: ${{ inputs.paths-filter-ref }}
-          path: .actions-path-filter
-          sparse-checkout: |
-            scripts/ci
-          persist-credentials: false
-
+      # Fully-qualified + hardcoded ref (not an input): CodeQL flags
+      # privilege checkout of inputs.*-ref before cacheable steps.
+      # Relative uses: resolves to the *caller* repo under workflow_call.
+      # SHA pin until this feature is on @latest after merge + CD retag.
       - name: Path filter
         id: filter
-        working-directory: .
-        env:
-          FILTER_PATHS: ${{ inputs.paths }}
-          EVENT_NAME: ${{ github.event_name }}
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
-          PR_HEAD: ${{ github.event.pull_request.head.sha }}
-          PUSH_BEFORE: ${{ github.event.before }}
-          PUSH_AFTER: ${{ github.sha }}
-        run: |
-          set -euo pipefail
-          if [[ -z "${FILTER_PATHS//[[:space:]]/}" ]]; then
-            echo "path-filter: paths empty — always run (backwards compatible)"
-            echo "should-run=true" >> "${GITHUB_OUTPUT}"
-            exit 0
-          fi
-          SCRIPT=""
-          for candidate in \
-            scripts/ci/path_filter.py \
-            .github/actions/path-filter/path_filter.py \
-            .actions-path-filter/scripts/ci/path_filter.py
-          do
-            if [[ -f "${candidate}" ]]; then
-              SCRIPT="${candidate}"
-              break
-            fi
-          done
-          if [[ -z "${SCRIPT}" ]]; then
-            echo "::error::path-filter script not found (set paths-filter-ref to a ref that contains scripts/ci/path_filter.py)"
-            exit 1
-          fi
-          python3 "${SCRIPT}"
+        uses: danielnachumdev/actions/.github/actions/path-filter@4b75eac1fa83e0e8e6b1337e83738c816f48edfb
+        with:
+          paths: ${{ inputs.paths }}
 
       - uses: actions/setup-node@v7
         if: steps.filter.outputs.should-run == 'true'

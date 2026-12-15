@@ -47,6 +47,21 @@ def _assert_with_timeout_wired(with_block: dict, input_key: str) -> None:
     assert with_block["timeout-minutes"] == _input_expr(input_key)
 
 
+_PATH_FILTER_ACTION_PREFIX = (
+    "danielnachumdev/actions/.github/actions/path-filter@"
+)
+
+
+def _assert_path_filter_composite(step: dict) -> None:
+    """Lanes must pin the composite action with a literal ref (not an input)."""
+    uses = step.get("uses", "")
+    assert uses.startswith(_PATH_FILTER_ACTION_PREFIX), uses
+    ref = uses[len(_PATH_FILTER_ACTION_PREFIX) :]
+    assert ref, uses
+    assert "${{" not in uses, uses
+    assert step.get("with", {}).get("paths") == "${{ inputs.paths }}"
+
+
 class TestCiWorkflow:
     def test_parses_and_exposes_event_knobs(self):
         data = _load("ci.yml")
@@ -65,7 +80,6 @@ class TestCiWorkflow:
             "node-paths",
             "github-yaml-paths",
             "rebase-guard-paths",
-            "paths-filter-ref",
             "skip-python-push",
             "skip-node-push",
             "disable-python",
@@ -86,7 +100,7 @@ class TestCiWorkflow:
         assert inputs["node-paths"]["default"] == ""
         assert inputs["github-yaml-paths"]["default"] == ""
         assert inputs["rebase-guard-paths"]["default"] == ""
-        assert inputs["paths-filter-ref"]["default"] == "latest"
+        assert "paths-filter-ref" not in inputs
         for key in list(inputs):
             assert not key.endswith("-pr"), key
         assert inputs["python-versions-push"]["default"] == ""
@@ -104,6 +118,8 @@ class TestCiWorkflow:
         assert jobs["rebase-guard"]["with"]["paths"] == (
             "${{ inputs.rebase-guard-paths }}"
         )
+        for lane in ("python", "node", "github-yaml", "rebase-guard"):
+            assert "paths-filter-ref" not in jobs[lane].get("with", {})
         for name in (
             "detect",
             "python",
@@ -203,13 +219,14 @@ class TestGithubYamlWorkflow:
         data = _load("github-yaml.yml")
         inputs = _on(data)["workflow_call"]["inputs"]
         assert inputs["paths"]["default"] == ""
-        assert inputs["paths-filter-ref"]["default"] == "latest"
+        assert "paths-filter-ref" not in inputs
         steps = data["jobs"]["parse"]["steps"]
         by_name = {
             s["name"]: s for s in steps if isinstance(s, dict) and "name" in s
         }
         assert "Path filter" in by_name
         assert by_name["Path filter"]["id"] == "filter"
+        _assert_path_filter_composite(by_name["Path filter"])
         parse = by_name["Parse .github/**/*.yml"]
         assert "should-run" in parse["if"]
 
@@ -227,11 +244,13 @@ class TestRebaseGuardWorkflow:
         data = _load("rebase-guard.yml")
         inputs = _on(data)["workflow_call"]["inputs"]
         assert inputs["paths"]["default"] == ""
+        assert "paths-filter-ref" not in inputs
         steps = data["jobs"]["rebase-guard"]["steps"]
         by_name = {
             s["name"]: s for s in steps if isinstance(s, dict) and "name" in s
         }
         assert "Path filter" in by_name
+        _assert_path_filter_composite(by_name["Path filter"])
         guard = by_name["Rebase required when Alembic revisions change"]
         assert "should-run" in guard["if"]
 
@@ -278,13 +297,14 @@ class TestPythonWorkflow:
         data = _load("python.yml")
         inputs = _on(data)["workflow_call"]["inputs"]
         assert inputs["paths"]["default"] == ""
-        assert inputs["paths-filter-ref"]["default"] == "latest"
+        assert "paths-filter-ref" not in inputs
         steps = data["jobs"]["test"]["steps"]
         by_name = {
             s["name"]: s for s in steps if isinstance(s, dict) and "name" in s
         }
         assert "Path filter" in by_name
         assert by_name["Path filter"]["id"] == "filter"
+        _assert_path_filter_composite(by_name["Path filter"])
         for heavy in ("Install package + deps", "Pytest"):
             assert "should-run" in by_name[heavy]["if"]
         # Backwards compat: empty paths must not skip via job-level if.
@@ -302,12 +322,13 @@ class TestNodeWorkflow:
         data = _load("node.yml")
         inputs = _on(data)["workflow_call"]["inputs"]
         assert inputs["paths"]["default"] == ""
-        assert inputs["paths-filter-ref"]["default"] == "latest"
+        assert "paths-filter-ref" not in inputs
         steps = data["jobs"]["test"]["steps"]
         by_name = {
             s["name"]: s for s in steps if isinstance(s, dict) and "name" in s
         }
         assert "Path filter" in by_name
+        _assert_path_filter_composite(by_name["Path filter"])
         for heavy in ("Install dependencies", "Lint + test"):
             assert "should-run" in by_name[heavy]["if"]
         assert "if" not in data["jobs"]["test"]

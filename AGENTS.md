@@ -30,6 +30,7 @@ Pitch / consumer quickstart: [`README.md`](README.md). Adoption checklist: [`HOW
 │   ├── dependabot.yml
 │   ├── ISSUE_TEMPLATE/          # feature_request + bug_report + config.yml
 │   ├── actions/detect-layout/   # composite + bundled detect_layout.sh
+│   ├── actions/path-filter/     # composite + bundled path_filter.py
 │   └── workflows/
 │       ├── ci.yml               # umbrella Detect → lanes → aggregate CI
 │       ├── python.yml           # uv pytest matrix lane
@@ -153,7 +154,6 @@ Detect auto-selects lanes from layout under `working-directory`. Credentials unl
 | `raft-service` / `raft-git-repo` | `""` | With `secrets.VPS_SSH_KEY` + `.raft/` → raft lane |
 | `disable-*` / `allow-empty` | `false` | Force-skip lanes / empty OK |
 | `python-paths` / `node-paths` / `github-yaml-paths` / `rebase-guard-paths` | `""` | Opt-in path globs; empty = always run (BC). Never inferred from `working-directory`. |
-| `paths-filter-ref` | `latest` | Hub ref for path-filter helper; dogfood passes `github.sha` |
 | lane `*-timeout-minutes` | (see HOW-TO-USE) | Per-lane timeouts |
 
 Optional post-merge: `python-versions-push`, `node-versions-push`, `sync-args-push`, `skip-python-push`, `skip-node-push`. Omitted/`""` inherits shared (does **not** clear). Consumers must **not** inject `github.event_name` for matrices.
@@ -235,7 +235,7 @@ On a successful release, when `retags` is non-empty, `semver-cd` calls `retag.ym
 ## Pitfalls
 
 1. No `.github/workflows/**/subdirs` for reusable workflows.
-2. `uses: ./.github/actions/...` inside `workflow_call` resolves to the **caller** — use full `danielnachumdev/actions/...@latest` or inline (as `ci.yml` detect does).
+2. `uses: ./.github/actions/...` inside `workflow_call` resolves to the **caller** — use full `danielnachumdev/actions/...@latest` (or a hardcoded SHA) or inline (as `ci.yml` detect does). Path-filter lanes pin the composite action this way; never pass the action ref via a workflow input (CodeQL cache-poisoning).
 3. `uses:` must be a literal string.
 4. No `${{ secrets.* }}` inside `workflow_call` `description:` fields.
 5. On **this** repo, thin CI cannot be named `ci.yml` (that file is the reusable block) — use `check.yml` with `name: CI`.
