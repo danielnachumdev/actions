@@ -289,6 +289,57 @@ override and will break the matrix). False `skip-*-push` also inherits (lane run
 Defaults keep the **full matrix on both** PR and push. `workflow_dispatch` uses the
 push knobs. Global `disable-python` / `disable-node` kill a lane for every event.
 
+### Opt-in path filtering (monorepos)
+
+`python.yml`, `node.yml`, `github-yaml.yml`, and `rebase-guard.yml` accept an optional
+`paths` input (newline- or comma-separated globs). **Default `""` = always run** —
+unchanged consumers keep today’s behavior. Filtering is **never** inferred from
+`working-directory` alone (that would break backwards compatibility).
+
+When `paths` is non-empty, the lane:
+
+1. Still starts (so required checks are not left pending).
+2. Diffs changed files for the event (`pull_request` base…head, or `push` before…sha).
+3. If **no** glob matches → sets `should-run=false`, skips install/test (or guard) steps,
+   and the job **succeeds** as a no-op.
+4. If any glob matches → full lane runs as today.
+
+Do **not** put `on.pull_request.paths` on the thin orchestrator for required lanes —
+GitHub will skip the whole workflow and leave required checks pending. Filter inside
+the reusable workflow after it was invoked (this feature), or keep an aggregate job
+that always runs.
+
+`semver-ci.yml` stays always-on (label gate). Via umbrella `ci.yml`, pass
+`python-paths` / `node-paths` / `github-yaml-paths` / `rebase-guard-paths` (same empty
+default). When pinning a lane workflow to a branch/SHA instead of `@latest`, set
+`paths-filter-ref` to that same ref so the helper script resolves.
+
+```yaml
+# Direct lanes (e.g. monorepo)
+jobs:
+  python:
+    uses: danielnachumdev/actions/.github/workflows/python.yml@latest
+    with:
+      working-directory: services/api
+      paths: |
+        services/api/**
+  node:
+    uses: danielnachumdev/actions/.github/workflows/node.yml@latest
+    with:
+      working-directory: services/web
+      paths: |
+        services/web/**
+```
+
+Dry-run matrix (behavior contract):
+
+| `paths` input | Changed files | Heavy steps |
+| ------------- | ------------- | ----------- |
+| omitted / `""` | anything | **run** (backwards compatible) |
+| `services/api/**` | only `services/web/**` | **skip** (job success) |
+| `services/api/**` | includes `services/api/...` | **run** |
+| `services/api/**` | `workflow_dispatch` / new-branch push | **run** (safe default) |
+
 ### Job timeouts (optional overrides)
 
 Every reusable job has an explicit `timeout-minutes` (defaults match prior hardcodes).

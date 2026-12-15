@@ -61,6 +61,11 @@ class TestCiWorkflow:
             "sync-args",
             "sync-args-push",
             "pytest-command",
+            "python-paths",
+            "node-paths",
+            "github-yaml-paths",
+            "rebase-guard-paths",
+            "paths-filter-ref",
             "skip-python-push",
             "skip-node-push",
             "disable-python",
@@ -77,6 +82,11 @@ class TestCiWorkflow:
             "raft-git-repo",
         ):
             assert key in inputs, key
+        assert inputs["python-paths"]["default"] == ""
+        assert inputs["node-paths"]["default"] == ""
+        assert inputs["github-yaml-paths"]["default"] == ""
+        assert inputs["rebase-guard-paths"]["default"] == ""
+        assert inputs["paths-filter-ref"]["default"] == "latest"
         for key in list(inputs):
             assert not key.endswith("-pr"), key
         assert inputs["python-versions-push"]["default"] == ""
@@ -86,6 +96,14 @@ class TestCiWorkflow:
         assert inputs["standards-ref"]["default"] == "latest"
         assert call["secrets"]["VPS_SSH_KEY"]["required"] is False
         jobs = data["jobs"]
+        assert jobs["python"]["with"]["paths"] == "${{ inputs.python-paths }}"
+        assert jobs["node"]["with"]["paths"] == "${{ inputs.node-paths }}"
+        assert jobs["github-yaml"]["with"]["paths"] == (
+            "${{ inputs.github-yaml-paths }}"
+        )
+        assert jobs["rebase-guard"]["with"]["paths"] == (
+            "${{ inputs.rebase-guard-paths }}"
+        )
         for name in (
             "detect",
             "python",
@@ -181,6 +199,20 @@ class TestGithubYamlWorkflow:
         _assert_timeout_input(inputs, "timeout-minutes")
         _assert_job_timeout_wired(data["jobs"]["parse"], "timeout-minutes")
 
+    def test_paths_input_defaults_empty(self):
+        data = _load("github-yaml.yml")
+        inputs = _on(data)["workflow_call"]["inputs"]
+        assert inputs["paths"]["default"] == ""
+        assert inputs["paths-filter-ref"]["default"] == "latest"
+        steps = data["jobs"]["parse"]["steps"]
+        by_name = {
+            s["name"]: s for s in steps if isinstance(s, dict) and "name" in s
+        }
+        assert "Path filter" in by_name
+        assert by_name["Path filter"]["id"] == "filter"
+        parse = by_name["Parse .github/**/*.yml"]
+        assert "should-run" in parse["if"]
+
 
 class TestRebaseGuardWorkflow:
     def test_timeout_and_defaults(self):
@@ -190,6 +222,18 @@ class TestRebaseGuardWorkflow:
         assert inputs["base-ref"]["default"] == "origin/main"
         _assert_timeout_input(inputs, "timeout-minutes")
         _assert_job_timeout_wired(data["jobs"]["rebase-guard"], "timeout-minutes")
+
+    def test_paths_input_defaults_empty(self):
+        data = _load("rebase-guard.yml")
+        inputs = _on(data)["workflow_call"]["inputs"]
+        assert inputs["paths"]["default"] == ""
+        steps = data["jobs"]["rebase-guard"]["steps"]
+        by_name = {
+            s["name"]: s for s in steps if isinstance(s, dict) and "name" in s
+        }
+        assert "Path filter" in by_name
+        guard = by_name["Rebase required when Alembic revisions change"]
+        assert "should-run" in guard["if"]
 
 
 class TestTerraformValidateWorkflow:
@@ -230,6 +274,22 @@ class TestPythonWorkflow:
             "${{ inputs.working-directory }}"
         )
 
+    def test_paths_input_defaults_empty_and_gates_heavy_steps(self):
+        data = _load("python.yml")
+        inputs = _on(data)["workflow_call"]["inputs"]
+        assert inputs["paths"]["default"] == ""
+        assert inputs["paths-filter-ref"]["default"] == "latest"
+        steps = data["jobs"]["test"]["steps"]
+        by_name = {
+            s["name"]: s for s in steps if isinstance(s, dict) and "name" in s
+        }
+        assert "Path filter" in by_name
+        assert by_name["Path filter"]["id"] == "filter"
+        for heavy in ("Install package + deps", "Pytest"):
+            assert "should-run" in by_name[heavy]["if"]
+        # Backwards compat: empty paths must not skip via job-level if.
+        assert "if" not in data["jobs"]["test"]
+
 
 class TestNodeWorkflow:
     def test_timeout_input_wired(self):
@@ -237,6 +297,20 @@ class TestNodeWorkflow:
         inputs = _on(data)["workflow_call"]["inputs"]
         _assert_timeout_input(inputs, "timeout-minutes")
         _assert_job_timeout_wired(data["jobs"]["test"], "timeout-minutes")
+
+    def test_paths_input_defaults_empty_and_gates_heavy_steps(self):
+        data = _load("node.yml")
+        inputs = _on(data)["workflow_call"]["inputs"]
+        assert inputs["paths"]["default"] == ""
+        assert inputs["paths-filter-ref"]["default"] == "latest"
+        steps = data["jobs"]["test"]["steps"]
+        by_name = {
+            s["name"]: s for s in steps if isinstance(s, dict) and "name" in s
+        }
+        assert "Path filter" in by_name
+        for heavy in ("Install dependencies", "Lint + test"):
+            assert "should-run" in by_name[heavy]["if"]
+        assert "if" not in data["jobs"]["test"]
 
 
 class TestSemverCiWorkflow:

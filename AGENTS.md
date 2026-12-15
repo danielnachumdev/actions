@@ -15,6 +15,7 @@ Pitch / consumer quickstart: [`README.md`](README.md). Adoption checklist: [`HOW
 | Tests | `tests/` — pytest; **never delete** |
 | Workflows | **Flat** under `.github/workflows/` (no subdirs — GitHub rule) |
 | Building blocks | `ci.yml` (umbrella Detect), `python.yml`, `node.yml`, `github-yaml.yml`, `rebase-guard.yml`, `terraform-validate.yml`, `terraform.yml`, `semver-ci.yml`, `semver-cd.yml`, `retag.yml`, `dependabot-auto-merge.yml`, `validate-skills.yml`, `cloudrun-deploy.yml`, `raft-deploy.yml` |
+| Path filter | `scripts/ci/path_filter.py` (+ bundled copy under `.github/actions/path-filter/`); optional `paths` on python/node/github-yaml/rebase-guard — empty default = always run |
 | Detect | `scripts/ci/detect_layout.sh` (+ bundled copy under `.github/actions/detect-layout/`); umbrella checks out standards at `standards-ref` |
 | Dogfood | Thin `check.yml` (`name: CI`) + `cd.yml` call `./.github/workflows/…`; dogfood passes `standards-ref: ${{ github.sha }}` |
 | Pinning (consumers) | Prefer **`@latest`** (CD opts into `retags: '["latest"]'`); immutable `@vN.N.N` to freeze |
@@ -151,6 +152,8 @@ Detect auto-selects lanes from layout under `working-directory`. Credentials unl
 | `workload_identity_provider` / `service_account` | `""` | Non-empty → terraform plan/apply when TF layout present |
 | `raft-service` / `raft-git-repo` | `""` | With `secrets.VPS_SSH_KEY` + `.raft/` → raft lane |
 | `disable-*` / `allow-empty` | `false` | Force-skip lanes / empty OK |
+| `python-paths` / `node-paths` / `github-yaml-paths` / `rebase-guard-paths` | `""` | Opt-in path globs; empty = always run (BC). Never inferred from `working-directory`. |
+| `paths-filter-ref` | `latest` | Hub ref for path-filter helper; dogfood passes `github.sha` |
 | lane `*-timeout-minutes` | (see HOW-TO-USE) | Per-lane timeouts |
 
 Optional post-merge: `python-versions-push`, `node-versions-push`, `sync-args-push`, `skip-python-push`, `skip-node-push`. Omitted/`""` inherits shared (does **not** clear). Consumers must **not** inject `github.event_name` for matrices.

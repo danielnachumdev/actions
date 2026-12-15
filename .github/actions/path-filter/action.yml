@@ -1,0 +1,39 @@
+# Opt-in path filter for reusable CI lanes.
+# Empty paths → should-run=true (backwards compatible).
+# Non-empty + no matching changed files → should-run=false (job stays green;
+# callers skip heavy steps with if: steps.filter.outputs.should-run == 'true').
+#
+# Prefer pinning the same ref as the calling reusable workflow (@latest).
+# Inside workflow_call, relative uses: ./.github/actions/... resolves to the
+# *caller* repo — consumers must use the fully-qualified action pin, or the
+# lane workflows bootstrap a checkout (see python.yml / node.yml).
+
+name: path-filter
+description: Opt-in changed-path gate; empty paths always run
+
+inputs:
+  paths:
+    description: >-
+      Newline- or comma-separated path globs. Empty = always run.
+    required: false
+    default: ""
+
+outputs:
+  should-run:
+    description: "true when the lane should do heavy work"
+    value: ${{ steps.decide.outputs.should-run }}
+
+runs:
+  using: composite
+  steps:
+    - name: Decide
+      id: decide
+      shell: bash
+      env:
+        FILTER_PATHS: ${{ inputs.paths }}
+        EVENT_NAME: ${{ github.event_name }}
+        PR_BASE: ${{ github.event.pull_request.base.sha }}
+        PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        PUSH_BEFORE: ${{ github.event.before }}
+        PUSH_AFTER: ${{ github.sha }}
+      run: python3 "${{ github.action_path }}/path_filter.py"

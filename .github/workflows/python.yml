@@ -1,6 +1,11 @@
 # Python/uv pytest matrix lane. Prefer calling ci.yml unless you need this alone.
 #
 #   uses: danielnachumdev/actions/.github/workflows/python.yml@latest
+#
+# Optional `paths` (newline/comma globs): when non-empty, heavy steps run only if
+# the PR/push changed files match; otherwise the job succeeds as a no-op so
+# required checks stay green. Empty/omitted `paths` = always run (backwards
+# compatible). Do not infer filters from working-directory alone.
 
 name: python
 
@@ -25,6 +30,20 @@ on:
           (include flags here, e.g. `pytest -q`). Default `pytest -q`.
         type: string
         default: "pytest -q"
+      paths:
+        description: >-
+          Optional newline- or comma-separated path globs. Empty (default) =
+          always run. When set, skip heavy work (success no-op) if the
+          PR/push changed files match none of the globs.
+        type: string
+        default: ""
+      paths-filter-ref:
+        description: >-
+          Ref of danielnachumdev/actions for the path-filter helper script
+          when it is not already in the workspace (default latest). When
+          pinning this workflow to a branch/SHA, pass the same ref here.
+        type: string
+        default: latest
       timeout-minutes:
         description: Job timeout for each matrix cell (minutes)
         type: number
@@ -47,10 +66,64 @@ jobs:
         working-directory: ${{ inputs.working-directory }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          # inputs.paths == '' && 1 || 0 — avoid JS falsy 0 breaking depth
+          fetch-depth: ${{ inputs.paths == '' && 1 || 0 }}
+
+      - name: Checkout path-filter helper
+        if: >-
+          inputs.paths != '' &&
+          hashFiles('scripts/ci/path_filter.py', '.github/actions/path-filter/path_filter.py') == ''
+        uses: actions/checkout@v7
+        with:
+          repository: danielnachumdev/actions
+          ref: ${{ inputs.paths-filter-ref }}
+          path: .actions-path-filter
+          sparse-checkout: |
+            scripts/ci
+          persist-credentials: false
+
+      - name: Path filter
+        id: filter
+        working-directory: .
+        env:
+          FILTER_PATHS: ${{ inputs.paths }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${FILTER_PATHS//[[:space:]]/}" ]]; then
+            echo "path-filter: paths empty — always run (backwards compatible)"
+            echo "should-run=true" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+          SCRIPT=""
+          for candidate in \
+            scripts/ci/path_filter.py \
+            .github/actions/path-filter/path_filter.py \
+            .actions-path-filter/scripts/ci/path_filter.py
+          do
+            if [[ -f "${candidate}" ]]; then
+              SCRIPT="${candidate}"
+              break
+            fi
+          done
+          if [[ -z "${SCRIPT}" ]]; then
+            echo "::error::path-filter script not found (set paths-filter-ref to a ref that contains scripts/ci/path_filter.py)"
+            exit 1
+          fi
+          python3 "${SCRIPT}"
+
       - uses: astral-sh/setup-uv@v10.4.2
+        if: steps.filter.outputs.should-run == 'true'
         with:
           python-version: ${{ matrix.python-version }}
       - name: Install package + deps
+        if: steps.filter.outputs.should-run == 'true'
         run: uv sync ${{ inputs.sync-args }}
       - name: Pytest
+        if: steps.filter.outputs.should-run == 'true'
         run: uv run ${{ inputs.pytest-command }}

@@ -130,6 +130,35 @@ on:
         description: Full pytest invocation under uv run (default pytest -q)
         type: string
         default: "pytest -q"
+      python-paths:
+        description: >-
+          Optional path globs for the Python lane (newline/comma). Empty
+          (default) = always run. Does not infer from working-directory.
+        type: string
+        default: ""
+      node-paths:
+        description: >-
+          Optional path globs for the Node lane (newline/comma). Empty
+          (default) = always run. Does not infer from working-directory.
+        type: string
+        default: ""
+      github-yaml-paths:
+        description: >-
+          Optional path globs for the GitHub YAML lane. Empty (default) =
+          always run.
+        type: string
+        default: ""
+      rebase-guard-paths:
+        description: >-
+          Optional path globs for rebase-guard. Empty (default) = always run.
+        type: string
+        default: ""
+      paths-filter-ref:
+        description: >-
+          Ref of this hub for the path-filter helper when lanes opt into
+          paths (default latest). Pass github.sha when dogfooding a PR.
+        type: string
+        default: latest
       disable-python:
         type: boolean
         default: false
@@ -281,6 +310,8 @@ jobs:
       python-versions: ${{ needs.detect.outputs.python_versions }}
       sync-args: ${{ needs.detect.outputs.sync_args }}
       pytest-command: ${{ needs.detect.outputs.pytest_command }}
+      paths: ${{ inputs.python-paths }}
+      paths-filter-ref: ${{ inputs.paths-filter-ref }}
       timeout-minutes: ${{ inputs.python-timeout-minutes }}
 
   node:
@@ -291,6 +322,8 @@ jobs:
     with:
       working-directory: ${{ needs.detect.outputs.working_directory }}
       node-versions: ${{ needs.detect.outputs.node_versions }}
+      paths: ${{ inputs.node-paths }}
+      paths-filter-ref: ${{ inputs.paths-filter-ref }}
       timeout-minutes: ${{ inputs.node-timeout-minutes }}
 
   github-yaml:
@@ -299,6 +332,8 @@ jobs:
     if: needs.detect.outputs.run_github_yaml == 'true'
     uses: ./.github/workflows/github-yaml.yml
     with:
+      paths: ${{ inputs.github-yaml-paths }}
+      paths-filter-ref: ${{ inputs.paths-filter-ref }}
       timeout-minutes: ${{ inputs.github-yaml-timeout-minutes }}
 
   rebase-guard:
@@ -309,6 +344,8 @@ jobs:
     with:
       alembic-root: ${{ needs.detect.outputs.alembic_root }}
       base-ref: ${{ inputs.rebase-base-ref }}
+      paths: ${{ inputs.rebase-guard-paths }}
+      paths-filter-ref: ${{ inputs.paths-filter-ref }}
       timeout-minutes: ${{ inputs.rebase-guard-timeout-minutes }}
 
   terraform-validate:
