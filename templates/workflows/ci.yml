@@ -55,6 +55,15 @@ jobs:
     #   # node-versions: '["22"]'   # empty → infer .nvmrc / engines
     #   # sync-args: "--group dev"  # empty → infer from pyproject groups
     #   # pytest-command: "pytest -q"
+    #   # Opt-in path filters (empty/omit = always run; never inferred from working-directory):
+    #   # python-paths: |
+    #   #   services/api/**
+    #   # node-paths: |
+    #   #   services/web/**
+    #   # github-yaml-paths: |
+    #   #   .github/**
+    #   # rebase-guard-paths: |
+    #   #   services/api/alembic/**
     #   # allow-empty: false
 
   semver:

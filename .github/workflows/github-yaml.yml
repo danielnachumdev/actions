@@ -1,12 +1,22 @@
 # Parse-check every *.yml under .github/. Prefer calling ci.yml unless alone.
 #
 #   uses: danielnachumdev/actions/.github/workflows/github-yaml.yml@latest
+#
+# Optional `paths`: empty = always run; non-empty = success no-op when the
+# PR/push changed files match none of the globs (required checks stay green).
 
 name: github-yaml
 
 on:
   workflow_call:
     inputs:
+      paths:
+        description: >-
+          Optional newline- or comma-separated path globs. Empty (default) =
+          always run. When set, skip heavy work (success no-op) if the
+          PR/push changed files match none of the globs.
+        type: string
+        default: ""
       timeout-minutes:
         description: Job timeout (minutes)
         type: number
@@ -22,11 +32,25 @@ jobs:
     timeout-minutes: ${{ inputs.timeout-minutes }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: ${{ inputs.paths == '' && 1 || 0 }}
+
+      # Fully-qualified + hardcoded ref (not an input): CodeQL flags
+      # privilege checkout of inputs.*-ref before cacheable steps.
+      # Relative uses: resolves to the *caller* repo under workflow_call.
+      # SHA pin until this feature is on @latest after merge + CD retag.
+      - name: Path filter
+        id: filter
+        uses: danielnachumdev/actions/.github/actions/path-filter@4b75eac1fa83e0e8e6b1337e83738c816f48edfb
+        with:
+          paths: ${{ inputs.paths }}
 
       - name: Install PyYAML
+        if: steps.filter.outputs.should-run == 'true'
         run: python3 -m pip install --disable-pip-version-check -q pyyaml
 
       - name: Parse .github/**/*.yml
+        if: steps.filter.outputs.should-run == 'true'
         run: |
           set -euo pipefail
           python3 <<'PY'

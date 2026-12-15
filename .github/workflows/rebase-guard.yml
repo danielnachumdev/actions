@@ -1,6 +1,11 @@
 # When Alembic revisions change vs base-ref, require base-ref is an ancestor of HEAD.
 #
 #   uses: danielnachumdev/actions/.github/workflows/rebase-guard.yml@latest
+#
+# Optional `paths`: empty = always run the guard logic; non-empty = success
+# no-op when the PR/push changed files match none of the globs. (The guard
+# already no-ops when no Alembic versions changed; `paths` is for skipping
+# the job's checkout/fetch work on unrelated PRs.)
 
 name: rebase-guard
 
@@ -17,6 +22,13 @@ on:
         type: string
         required: false
         default: origin/main
+      paths:
+        description: >-
+          Optional newline- or comma-separated path globs. Empty (default) =
+          always run. When set, skip heavy work (success no-op) if the
+          PR/push changed files match none of the globs.
+        type: string
+        default: ""
       timeout-minutes:
         description: Job timeout (minutes)
         type: number
@@ -34,9 +46,21 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          # Always deep for rebase ancestry; paths filter also needs history.
           fetch-depth: 0
 
+      # Fully-qualified + hardcoded ref (not an input): CodeQL flags
+      # privilege checkout of inputs.*-ref before cacheable steps.
+      # Relative uses: resolves to the *caller* repo under workflow_call.
+      # SHA pin until this feature is on @latest after merge + CD retag.
+      - name: Path filter
+        id: filter
+        uses: danielnachumdev/actions/.github/actions/path-filter@4b75eac1fa83e0e8e6b1337e83738c816f48edfb
+        with:
+          paths: ${{ inputs.paths }}
+
       - name: Rebase required when Alembic revisions change
+        if: steps.filter.outputs.should-run == 'true'
         env:
           ALEMBIC_ROOT: ${{ inputs.alembic-root }}
           BASE_REF: ${{ inputs.base-ref }}

@@ -15,6 +15,7 @@ Pitch / consumer quickstart: [`README.md`](README.md). Adoption checklist: [`HOW
 | Tests | `tests/` — pytest; **never delete** |
 | Workflows | **Flat** under `.github/workflows/` (no subdirs — GitHub rule) |
 | Building blocks | `ci.yml` (umbrella Detect), `python.yml`, `node.yml`, `github-yaml.yml`, `rebase-guard.yml`, `terraform-validate.yml`, `terraform.yml`, `semver-ci.yml`, `semver-cd.yml`, `retag.yml`, `dependabot-auto-merge.yml`, `validate-skills.yml`, `cloudrun-deploy.yml`, `raft-deploy.yml` |
+| Path filter | `scripts/ci/path_filter.py` (+ bundled copy under `.github/actions/path-filter/`); optional `paths` on python/node/github-yaml/rebase-guard — empty default = always run |
 | Detect | `scripts/ci/detect_layout.sh` (+ bundled copy under `.github/actions/detect-layout/`); umbrella checks out standards at `standards-ref` |
 | Dogfood | Thin `check.yml` (`name: CI`) + `cd.yml` call `./.github/workflows/…`; dogfood passes `standards-ref: ${{ github.sha }}` |
 | Pinning (consumers) | Prefer **`@latest`** (CD opts into `retags: '["latest"]'`); immutable `@vN.N.N` to freeze |
@@ -29,6 +30,7 @@ Pitch / consumer quickstart: [`README.md`](README.md). Adoption checklist: [`HOW
 │   ├── dependabot.yml
 │   ├── ISSUE_TEMPLATE/          # feature_request + bug_report + config.yml
 │   ├── actions/detect-layout/   # composite + bundled detect_layout.sh
+│   ├── actions/path-filter/     # composite + bundled path_filter.py
 │   └── workflows/
 │       ├── ci.yml               # umbrella Detect → lanes → aggregate CI
 │       ├── python.yml           # uv pytest matrix lane
@@ -151,6 +153,7 @@ Detect auto-selects lanes from layout under `working-directory`. Credentials unl
 | `workload_identity_provider` / `service_account` | `""` | Non-empty → terraform plan/apply when TF layout present |
 | `raft-service` / `raft-git-repo` | `""` | With `secrets.VPS_SSH_KEY` + `.raft/` → raft lane |
 | `disable-*` / `allow-empty` | `false` | Force-skip lanes / empty OK |
+| `python-paths` / `node-paths` / `github-yaml-paths` / `rebase-guard-paths` | `""` | Opt-in path globs; empty = always run (BC). Never inferred from `working-directory`. |
 | lane `*-timeout-minutes` | (see HOW-TO-USE) | Per-lane timeouts |
 
 Optional post-merge: `python-versions-push`, `node-versions-push`, `sync-args-push`, `skip-python-push`, `skip-node-push`. Omitted/`""` inherits shared (does **not** clear). Consumers must **not** inject `github.event_name` for matrices.
@@ -232,7 +235,7 @@ On a successful release, when `retags` is non-empty, `semver-cd` calls `retag.ym
 ## Pitfalls
 
 1. No `.github/workflows/**/subdirs` for reusable workflows.
-2. `uses: ./.github/actions/...` inside `workflow_call` resolves to the **caller** — use full `danielnachumdev/actions/...@latest` or inline (as `ci.yml` detect does).
+2. `uses: ./.github/actions/...` inside `workflow_call` resolves to the **caller** — use full `danielnachumdev/actions/...@latest` (or a hardcoded SHA) or inline (as `ci.yml` detect does). Path-filter lanes pin the composite action this way; never pass the action ref via a workflow input (CodeQL cache-poisoning).
 3. `uses:` must be a literal string.
 4. No `${{ secrets.* }}` inside `workflow_call` `description:` fields.
 5. On **this** repo, thin CI cannot be named `ci.yml` (that file is the reusable block) — use `check.yml` with `name: CI`.
