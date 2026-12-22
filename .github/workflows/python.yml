@@ -69,7 +69,7 @@ jobs:
       # SHA pin until this feature is on @latest after merge + CD retag.
       - name: Path filter
         id: filter
-        uses: danielnachumdev/actions/.github/actions/path-filter@4b75eac1fa83e0e8e6b1337e83738c816f48edfb
+        uses: danielnachumdev/actions/.github/actions/path-filter@72879be6baa1e1bf6da0b28c816bf1d80257ed8a
         with:
           paths: ${{ inputs.paths }}
 
